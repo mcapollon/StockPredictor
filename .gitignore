@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+
+# uv
+.uv/
+
+# MLflow local store
+mlruns/
+mlartifacts/
+
+# Data (large / regenerable)
+Data/
+*.csv
+
+# Secrets / Azure
+.env
+*.env
+.azureml/
+config.json
+
+# Notebooks checkpoints
+.ipynb_checkpoints/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
