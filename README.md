@@ -53,7 +53,9 @@ src/stockpred/
   model.py              # StockEnsembleModel: scaler + RF + GBM + XGB + threshold
   train.py              # load -> features -> split -> fit -> evaluate -> persist
   predict.py            # load saved model, score a raw-bars window
-  __main__.py           # CLI (train / predict)
+  serving.py            # StockEnsemblePyfunc: MLflow pyfunc wrapper (raw bars -> signal)
+  tracking.py           # MLflow run: log params/metrics/artifact + log+register pyfunc
+  __main__.py           # CLI (train / predict / track)
 tests/                  # TDD suite incl. a no-future-leakage guard
 ```
 
@@ -71,10 +73,39 @@ Edit `config.yaml`:
 | `random_state` | Seed for reproducibility |
 | `model_dir` | Where `ensemble.joblib` is written |
 
+## MLflow (Phase 2)
+
+Train and log a tracked run (params, metrics, feature-importance artifact, and a
+self-contained pyfunc model) to a local SQLite-backed MLflow store, registered as
+`stock-direction-ensemble`:
+
+```bash
+uv run python -m stockpred track --config config.yaml
+```
+
+Browse runs and registered models:
+
+```bash
+uv run mlflow ui --backend-store-uri sqlite:///mlflow.db
+# open http://127.0.0.1:5000
+```
+
+Load the registered model anywhere (preprocessing is bundled — pass raw OHLCV bars):
+
+```python
+import mlflow
+mlflow.set_tracking_uri("sqlite:///mlflow.db")
+model = mlflow.pyfunc.load_model("models:/stock-direction-ensemble/latest")
+model.predict(raw_bars_df)   # -> {symbol, signal, ensemble_prob}
+```
+
+> A SQLite backend (`sqlite:///mlflow.db`) is used instead of the plain `mlruns/` file
+> store because the **model registry requires a database-backed store**.
+
 ## Roadmap
 
 - **Phase 1 (done):** reproducible package + CLI + tests.
-- **Phase 2:** wrap in MLflow — experiment tracking + a `pyfunc` model bundling preprocessing.
+- **Phase 2 (done):** MLflow — experiment tracking + a `pyfunc` model bundling preprocessing + registry.
 - **Phase 3:** point MLflow tracking at an Azure ML workspace; register the model.
 - **Phase 4:** deploy to an Azure ML managed online endpoint (raw bars in → signal out).
 
