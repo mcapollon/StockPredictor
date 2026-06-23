@@ -1,5 +1,7 @@
+from dataclasses import dataclass
 from pathlib import Path
 import joblib
+import pandas as pd
 from sklearn.metrics import accuracy_score, precision_score
 
 from .config import Config
@@ -8,7 +10,15 @@ from .features import build_features, add_targets, split_by_cutoff
 from .model import StockEnsembleModel
 
 
-def run_training(cfg: Config, model_dir: str | Path) -> dict:
+@dataclass
+class TrainingResult:
+    model: StockEnsembleModel
+    metrics: dict
+    feature_cols: list[str]
+    input_example: pd.DataFrame
+
+
+def run_training(cfg: Config, model_dir: str | Path) -> TrainingResult:
     model_dir = Path(model_dir)
     model_dir.mkdir(parents=True, exist_ok=True)
     target = f"target_{cfg.target_horizon}d"
@@ -28,9 +38,7 @@ def run_training(cfg: Config, model_dir: str | Path) -> dict:
     signal = (proba >= cfg.threshold).astype(int)
     y_true = test_df[target].values
 
-    # accuracy = directional correctness over ALL test rows (0.5 vote split)
     acc = accuracy_score(y_true, (proba >= 0.5).astype(int))
-    # precision = of the rows we SIGNAL buy, fraction that actually went up
     if signal.sum() > 0:
         prec = precision_score(y_true[signal == 1], signal[signal == 1], zero_division=0)
     else:
@@ -43,5 +51,10 @@ def run_training(cfg: Config, model_dir: str | Path) -> dict:
         "test_rows": int(len(test_df)),
     }
 
+    # A raw-OHLCV window for one symbol, used as the MLflow input example.
+    last_symbol = df["symbol"].iloc[-1]
+    input_example = df[df["symbol"] == last_symbol].tail(80).reset_index(drop=True)
+
     joblib.dump(model, model_dir / "ensemble.joblib")
-    return metrics
+    return TrainingResult(model=model, metrics=metrics, feature_cols=cols,
+                          input_example=input_example)

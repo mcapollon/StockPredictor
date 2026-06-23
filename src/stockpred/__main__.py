@@ -29,9 +29,9 @@ def main() -> None:
     model_dir = _model_dir(args.config)
 
     if args.command == "train":
-        metrics = run_training(cfg, model_dir=model_dir)
+        result = run_training(cfg, model_dir=model_dir)
         print("--- Training complete ---")
-        for k, v in metrics.items():
+        for k, v in result.metrics.items():
             print(f"{k}: {v:.4f}" if isinstance(v, float) else f"{k}: {v}")
     elif args.command == "predict":
         model = load_model(model_dir)
