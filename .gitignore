@@ -12,6 +12,7 @@ venv/
 # MLflow local store
 mlruns/
 mlartifacts/
+mlflow.db
 
 # Trained model artifacts (large binaries; Phase 2 MLflow handles storage)
 models/

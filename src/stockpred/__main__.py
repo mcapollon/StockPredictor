@@ -24,6 +24,13 @@ def main() -> None:
     p_pred.add_argument("--config", default="config.yaml")
     p_pred.add_argument("--symbol", required=True)
 
+    p_track = sub.add_parser("track", help="Train and log the run to MLflow")
+    p_track.add_argument("--config", default="config.yaml")
+    p_track.add_argument("--tracking-uri", default="sqlite:///mlflow.db")
+    p_track.add_argument("--experiment", default="stock-direction")
+    p_track.add_argument("--run-name", default="ensemble")
+    p_track.add_argument("--register-as", default="stock-direction-ensemble")
+
     args = parser.parse_args()
     cfg = load_config(args.config)
     model_dir = _model_dir(args.config)
@@ -41,6 +48,18 @@ def main() -> None:
             raise SystemExit(f"No data for symbol {args.symbol}")
         result = score_symbol(model, bars)
         print(result)
+    elif args.command == "track":
+        from .tracking import track_training
+        out = track_training(
+            cfg, model_dir=model_dir,
+            tracking_uri=args.tracking_uri,
+            experiment=args.experiment,
+            run_name=args.run_name,
+            register_as=args.register_as,
+        )
+        print("--- Logged to MLflow ---")
+        print(f"run_id: {out['run_id']}")
+        print(f"model_uri: {out['model_uri']}")
 
 
 if __name__ == "__main__":
