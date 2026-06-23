@@ -13,6 +13,9 @@ venv/
 mlruns/
 mlartifacts/
 
+# Trained model artifacts (large binaries; Phase 2 MLflow handles storage)
+models/
+
 # Data (large / regenerable)
 Data/
 *.csv
