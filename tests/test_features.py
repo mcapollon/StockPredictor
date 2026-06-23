@@ -38,3 +38,25 @@ def test_no_future_leakage(sample_csv):
     row_before = base.loc[target_pos, FEATURE_COLUMNS]
     row_after = mutated.loc[target_pos, FEATURE_COLUMNS]
     pd.testing.assert_series_equal(row_before, row_after, check_names=False)
+
+
+def test_add_targets_creates_horizon_columns(sample_csv):
+    df = load_data(sample_csv)
+    feats, _ = build_features(df)
+    from stockpred.features import add_targets, TARGET_COLUMNS
+    out = add_targets(feats, horizons=[1, 3, 5, 7])
+    for c in TARGET_COLUMNS:
+        assert c in out.columns
+    # targets are binary {0,1} where defined
+    vals = out["target_1d"].dropna().unique()
+    assert set(vals).issubset({0.0, 1.0})
+
+
+def test_split_by_cutoff(sample_csv):
+    df = load_data(sample_csv)
+    feats, _ = build_features(df)
+    from stockpred.features import add_targets, split_by_cutoff
+    out = add_targets(feats, horizons=[1, 3, 5, 7])
+    train, test = split_by_cutoff(out, "2019-06-01")
+    assert (train["date"] < pd.Timestamp("2019-06-01")).all()
+    assert (test["date"] >= pd.Timestamp("2019-06-01")).all()

@@ -87,3 +87,22 @@ def build_features(df: pd.DataFrame) -> tuple[pd.DataFrame, list[str]]:
     df = _apply_per_symbol(df, _add_advanced)
     df = df.replace([np.inf, -np.inf], np.nan)
     return df, FEATURE_COLUMNS
+
+
+TARGET_HORIZONS = [1, 3, 5, 7]
+TARGET_COLUMNS = [f"target_{h}d" for h in TARGET_HORIZONS]
+
+
+def add_targets(df: pd.DataFrame, horizons: list[int] = TARGET_HORIZONS) -> pd.DataFrame:
+    df = df.copy()
+    for h in horizons:
+        future = df.groupby("symbol")["adj_close"].shift(-h)
+        df[f"target_{h}d"] = (future > df["adj_close"]).astype(float)
+    return df
+
+
+def split_by_cutoff(df: pd.DataFrame, cutoff: str) -> tuple[pd.DataFrame, pd.DataFrame]:
+    ts = pd.Timestamp(cutoff)
+    train = df[df["date"] < ts].copy()
+    test = df[df["date"] >= ts].copy()
+    return train, test
