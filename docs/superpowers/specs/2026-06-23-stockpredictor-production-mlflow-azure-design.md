@@ -189,3 +189,29 @@ the Azure ML workspace — same MLflow API, cloud-hosted backend + registry.
 - **Model value:** near coin-flip performance; deployment is for learning/paper-trading.
 - **Repo is not yet a git repository.** Versioning the spec + code requires `git init`
   (to be confirmed with the user).
+
+## 11. Pivot (2026-06-23): Azure → Hugging Face Spaces
+
+**Reason:** the user has no credit card; Azure's free tier still requires one for identity, so
+the Azure path (§6 P3/P4, §8) is blocked. Phases 1 and 2 are complete and merged regardless.
+
+**Revised deploy target:** **Hugging Face Spaces** (free, no credit card — email/GitHub signup).
+This **collapses old P3 + P4 into a single final phase**: there is no separate cloud-MLflow step
+(MLflow tracking + registry remain local, as built in P2). The Space serves the model directly.
+
+**Revised serving design:**
+- **Interface:** a **Gradio UI** Space (HF auto-renders it). User picks a symbol from a dropdown;
+  the app loads that symbol's recent bars, runs the pipeline, and shows BUY / NO-SIGNAL + probability.
+- **Model in the Space:** serve the **lightweight joblib `StockEnsembleModel`** bundled with a copy
+  of the `stockpred` package — NOT `mlflow.pyfunc.load_model`. Rationale: keeps the Space image small
+  and cold-starts fast on the free CPU tier (no heavyweight `mlflow` serving dependency). MLflow
+  remains the **local** system of record (registry/tracking from P2); the Space consumes the
+  underlying model the registry points to.
+- **Input contract unchanged in spirit:** raw OHLCV window per symbol → signal. The UI hides the
+  window by bundling a trimmed `sample_bars.csv` (last ~100 bars per symbol) so the user need not
+  paste 60+ rows by hand.
+
+**Revised prerequisites (replace §8):** a free HuggingFace account + access token. No billing.
+
+**Revised out-of-scope addition:** the Space is a public demo/paper-trading toy; no auth, no real
+market feed, no real-money trading.
