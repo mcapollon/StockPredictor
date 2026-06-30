@@ -102,11 +102,40 @@ model.predict(raw_bars_df)   # -> {symbol, signal, ensemble_prob}
 > A SQLite backend (`sqlite:///mlflow.db`) is used instead of the plain `mlruns/` file
 > store because the **model registry requires a database-backed store**.
 
+## Deploy: Hugging Face Space (Phase 3)
+
+Build the Space assets (trained model + package copy + recent bars per symbol), then run the
+Gradio app locally:
+
+```bash
+uv run python -m stockpred train --config config.yaml        # if not already trained
+uv run python -m stockpred export-space --out deploy
+uv run python deploy/app.py                                   # http://127.0.0.1:7860
+```
+
+Deploy to a free public Space (needs a HuggingFace account + write token — no credit card):
+
+```bash
+uv run huggingface-cli login    # paste your write token
+uv run python -c "
+from huggingface_hub import create_repo, upload_folder
+repo = 'YOUR_USERNAME/stock-direction-predictor'
+create_repo(repo, repo_type='space', space_sdk='gradio', exist_ok=True)
+upload_folder(folder_path='deploy', repo_id=repo, repo_type='space',
+              ignore_patterns=['__pycache__', '*.pyc'])
+print('https://huggingface.co/spaces/' + repo)
+"
+```
+
+HF builds the Space (a few minutes); the UI then loads at the printed URL. The 133 MB model
+uploads via the Hub's large-file handling.
+
 ## Roadmap
 
 - **Phase 1 (done):** reproducible package + CLI + tests.
 - **Phase 2 (done):** MLflow — experiment tracking + a `pyfunc` model bundling preprocessing + registry.
-- **Phase 3:** point MLflow tracking at an Azure ML workspace; register the model.
-- **Phase 4:** deploy to an Azure ML managed online endpoint (raw bars in → signal out).
+- **Phase 3 (done):** deploy as a public Gradio app on **Hugging Face Spaces**.
+  - *(Azure ML was the original target but requires a credit card; swapped for HF Spaces — free, no card.
+    MLflow tracking/registry remain local.)*
 
 See `docs/superpowers/specs/2026-06-23-stockpredictor-production-mlflow-azure-design.md`.
