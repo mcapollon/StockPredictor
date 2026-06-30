@@ -70,10 +70,9 @@ def main() -> None:
         out = build_space_assets(
             args.out,
             model_path=model_dir / "ensemble.joblib",
-            data_path=cfg.data_path,
             package_dir=args.package_dir,
         )
-        print(f"Space assets written to {out}/ (ensemble.joblib, stockpred/, sample_bars.csv)")
+        print(f"Space assets written to {out}/ (ensemble.joblib, stockpred/)")
 
 
 if __name__ == "__main__":
