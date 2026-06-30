@@ -2,6 +2,7 @@ import importlib.util
 from pathlib import Path
 
 import joblib
+from matplotlib.figure import Figure
 from stockpred.data import load_data
 from stockpred.features import build_features, add_targets, split_by_cutoff
 from stockpred.model import StockEnsembleModel
@@ -27,18 +28,19 @@ def _train_model(sample_csv, tmp_path):
     return model, df
 
 
-def test_predict_ticker_returns_signal(sample_csv, tmp_path):
+def test_predict_ticker_returns_verdict_and_figure(sample_csv, tmp_path):
     model, df = _train_model(sample_csv, tmp_path)
-    bars = df[df["symbol"] == "AAA"].tail(100)
+    bars = df[df["symbol"] == "AAA"].tail(120)
 
     app = _load_app_module()
     predict = app.make_predict_fn(model, fetch_fn=lambda t: bars)
-    msg = predict("AAA")
-    assert ("BUY" in msg) or ("NO SIGNAL" in msg)
-    assert "prob" in msg
+    verdict, fig = predict("AAA")
+    assert isinstance(verdict, str)
+    assert "chance up" in verdict
+    assert isinstance(fig, Figure)
 
 
-def test_predict_ticker_handles_fetch_error(sample_csv, tmp_path):
+def test_predict_ticker_error_returns_message_and_no_figure(sample_csv, tmp_path):
     model, _ = _train_model(sample_csv, tmp_path)
 
     def bad_fetch(ticker):
@@ -46,6 +48,6 @@ def test_predict_ticker_handles_fetch_error(sample_csv, tmp_path):
 
     app = _load_app_module()
     predict = app.make_predict_fn(model, fetch_fn=bad_fetch)
-    msg = predict("ZZZ")
-    assert "check the symbol" in msg
-    assert "BUY" not in msg
+    verdict, fig = predict("ZZZ")
+    assert "check the symbol" in verdict
+    assert fig is None
