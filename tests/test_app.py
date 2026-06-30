@@ -5,7 +5,6 @@ import joblib
 from stockpred.data import load_data
 from stockpred.features import build_features, add_targets, split_by_cutoff
 from stockpred.model import StockEnsembleModel
-from stockpred.spaceutils import export_sample_bars
 
 
 def _load_app_module():
@@ -16,24 +15,37 @@ def _load_app_module():
     return mod
 
 
-def test_predict_symbol_returns_signal_string(sample_csv, tmp_path):
-    # build a real model + sample bars
+def _train_model(sample_csv, tmp_path):
     df = load_data(sample_csv)
     feats, cols = build_features(df)
     feats = add_targets(feats)
     feats = feats.dropna(subset=cols + ["target_1d"])
     train, _ = split_by_cutoff(feats, "2017-09-01")
     model = StockEnsembleModel(feature_cols=cols, random_state=42).fit(train, "target_1d")
-    model_path = tmp_path / "ensemble.joblib"
-    joblib.dump(model, model_path)
-    sample_path = tmp_path / "sample_bars.csv"
-    export_sample_bars(df, 100).to_csv(sample_path, index=False)
+    path = tmp_path / "ensemble.joblib"
+    joblib.dump(model, path)
+    return model, df
+
+
+def test_predict_ticker_returns_signal(sample_csv, tmp_path):
+    model, df = _train_model(sample_csv, tmp_path)
+    bars = df[df["symbol"] == "AAA"].tail(100)
 
     app = _load_app_module()
-    mdl, sample = app.load_assets(model_path, sample_path)
-    predict = app.make_predict_fn(mdl, sample)
-
+    predict = app.make_predict_fn(model, fetch_fn=lambda t: bars)
     msg = predict("AAA")
-    assert isinstance(msg, str)
     assert ("BUY" in msg) or ("NO SIGNAL" in msg)
     assert "prob" in msg
+
+
+def test_predict_ticker_handles_fetch_error(sample_csv, tmp_path):
+    model, _ = _train_model(sample_csv, tmp_path)
+
+    def bad_fetch(ticker):
+        raise ValueError("Couldn't find data for 'ZZZ' — check the symbol.")
+
+    app = _load_app_module()
+    predict = app.make_predict_fn(model, fetch_fn=bad_fetch)
+    msg = predict("ZZZ")
+    assert "check the symbol" in msg
+    assert "BUY" not in msg
