@@ -20,6 +20,7 @@ models/
 # Generated Hugging Face Space assets (built by `export-space`, uploaded to HF directly)
 deploy/stockpred/
 deploy/ensemble.joblib
+deploy/requirements.txt
 
 # Data (large / regenerable)
 Data/
