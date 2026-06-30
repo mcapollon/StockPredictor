@@ -102,15 +102,15 @@ model.predict(raw_bars_df)   # -> {symbol, signal, ensemble_prob}
 > A SQLite backend (`sqlite:///mlflow.db`) is used instead of the plain `mlruns/` file
 > store because the **model registry requires a database-backed store**.
 
-## Deploy: Hugging Face Space (Phase 3)
+## Deploy: Hugging Face Space (Phases 3–4)
 
-Build the Space assets (trained model + package copy + recent bars per symbol), then run the
-Gradio app locally:
+Build the Space assets (trained model + package copy), then run the Gradio app locally.
+Type **any** ticker — recent bars are fetched live via yfinance and scored:
 
 ```bash
 uv run python -m stockpred train --config config.yaml        # if not already trained
 uv run python -m stockpred export-space --out deploy
-uv run python deploy/app.py                                   # http://127.0.0.1:7860
+uv run python deploy/app.py                                   # http://127.0.0.1:7860 — type e.g. AAPL
 ```
 
 Deploy to a free public Space (needs a HuggingFace account + write token — no credit card):
@@ -119,7 +119,7 @@ Deploy to a free public Space (needs a HuggingFace account + write token — no 
 uv run huggingface-cli login    # paste your write token
 uv run python -c "
 from huggingface_hub import create_repo, upload_folder
-repo = 'YOUR_USERNAME/stock-direction-predictor'
+repo = 'mcapollon/stock-direction-predictor'
 create_repo(repo, repo_type='space', space_sdk='gradio', exist_ok=True)
 upload_folder(folder_path='deploy', repo_id=repo, repo_type='space',
               ignore_patterns=['__pycache__', '*.pyc'])
@@ -137,5 +137,6 @@ uploads via the Hub's large-file handling.
 - **Phase 3 (done):** deploy as a public Gradio app on **Hugging Face Spaces**.
   - *(Azure ML was the original target but requires a credit card; swapped for HF Spaces — free, no card.
     MLflow tracking/registry remain local.)*
+- **Phase 4 (done):** live any-symbol predictions — type any ticker, fetched on demand via yfinance.
 
 See `docs/superpowers/specs/2026-06-23-stockpredictor-production-mlflow-azure-design.md`.
