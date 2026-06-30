@@ -31,6 +31,11 @@ def main() -> None:
     p_track.add_argument("--run-name", default="ensemble")
     p_track.add_argument("--register-as", default="stock-direction-ensemble")
 
+    p_export = sub.add_parser("export-space", help="Assemble the Hugging Face Space folder")
+    p_export.add_argument("--config", default="config.yaml")
+    p_export.add_argument("--out", default="deploy")
+    p_export.add_argument("--package-dir", default="src/stockpred")
+
     args = parser.parse_args()
     cfg = load_config(args.config)
     model_dir = _model_dir(args.config)
@@ -60,6 +65,15 @@ def main() -> None:
         print("--- Logged to MLflow ---")
         print(f"run_id: {out['run_id']}")
         print(f"model_uri: {out['model_uri']}")
+    elif args.command == "export-space":
+        from .spaceutils import build_space_assets
+        out = build_space_assets(
+            args.out,
+            model_path=model_dir / "ensemble.joblib",
+            data_path=cfg.data_path,
+            package_dir=args.package_dir,
+        )
+        print(f"Space assets written to {out}/ (ensemble.joblib, stockpred/, sample_bars.csv)")
 
 
 if __name__ == "__main__":
