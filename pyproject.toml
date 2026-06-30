@@ -16,7 +16,7 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=8.0"]
-deploy = ["gradio>=4.0", "huggingface_hub>=0.24"]
+deploy = ["gradio>=4.0", "huggingface_hub>=0.24", "yfinance>=0.2.40"]
 
 [build-system]
 requires = ["hatchling"]
