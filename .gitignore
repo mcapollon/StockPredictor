@@ -20,7 +20,6 @@ models/
 # Generated Hugging Face Space assets (built by `export-space`, uploaded to HF directly)
 deploy/stockpred/
 deploy/ensemble.joblib
-deploy/sample_bars.csv
 
 # Data (large / regenerable)
 Data/
