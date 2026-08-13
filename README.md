@@ -9,6 +9,103 @@ actually-built RF+GBM+XGB ensemble with a persisted scaler, and a `train`/`predi
 > **Reality check:** daily price-direction accuracy is near coin-flip (~0.50–0.57). This is a
 > learning / paper-trading pipeline, **not** a trading recommendation. No real capital.
 
+## Run it locally (fresh clone)
+
+Everything below runs on Windows, macOS, or Linux. Total time: ~10 minutes, most of it
+downloading data and fitting the ensemble. No API keys, no accounts, no paid services.
+
+### 1. Prerequisites
+
+- **Python 3.11+**
+- **[uv](https://docs.astral.sh/uv/)** — the package/venv manager this project uses:
+
+```bash
+# Windows (PowerShell)
+powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+
+# macOS / Linux
+curl -LsSf https://astral.sh/uv/install.sh | sh
+```
+
+### 2. Clone and install
+
+```bash
+git clone <repo-url>
+cd StockPredictor
+uv sync --all-extras
+```
+
+`uv sync` creates `.venv/` and installs exact pinned versions from `uv.lock`, so the
+environment matches the one this was developed in. `--all-extras` adds the test tools
+(`pytest`) and the app tools (`gradio`, `yfinance`).
+
+### 3. Get the data
+
+The dataset CSV is **not in the repo** (large and regenerable, so it's gitignored).
+Rebuild an equivalent one from Yahoo Finance — ~56 large-cap symbols since 2015:
+
+```bash
+uv run python scripts/fetch_data.py --out Data/bars.csv
+```
+
+Then point `config.yaml` at it:
+
+```yaml
+data_path: Data/bars.csv
+```
+
+### 4. Run the tests
+
+```bash
+uv run pytest
+```
+
+This needs no data or trained model — the suite builds synthetic bars, including a guard
+that the feature pipeline never leaks future information into the training set.
+
+### 5. Train the model
+
+```bash
+uv run python -m stockpred train --config config.yaml
+```
+
+Takes a few minutes; writes `models/ensemble.joblib`. Prints `accuracy`, `precision`,
+`trade_count`, `test_rows` on the held-out period (everything on/after `cutoff`).
+**Expect accuracy near 0.50** — that is the honest result for daily direction, not a bug.
+
+### 6. Get a prediction
+
+```bash
+uv run python -m stockpred predict --config config.yaml --symbol AAPL
+# {'symbol': 'AAPL', 'signal': 'Hold', 'ensemble_prob': 0.54...}
+```
+
+Any symbol present in the CSV works.
+
+### 7. Run the web app
+
+```bash
+uv run python -m stockpred export-space --out deploy
+uv run python deploy/app.py
+```
+
+Open **http://127.0.0.1:7860** and type any ticker (`AAPL`, `TSLA`, …). Bars are fetched
+live via yfinance, scored with the same feature pipeline used in training, and shown as a
+plain-language verdict plus a 6-month price chart.
+
+*(Nothing to install for the hosted version — it also runs as a public
+[Hugging Face Space](https://huggingface.co/spaces/mcapollon/stock-direction-predictor).)*
+
+### Troubleshooting
+
+| Symptom | Fix |
+|---|---|
+| `Could not find data file: Data/...` | Step 3 wasn't run, or `data_path` in `config.yaml` doesn't match the file you created. |
+| `FileNotFoundError: models/ensemble.joblib` | Run step 5 — the trained model is gitignored (133 MB), so a clone never has it. |
+| `uv: command not found` | Restart the terminal after installing uv so `PATH` picks it up. |
+| yfinance download errors / empty symbols | Rate limiting or no network. Re-run; individual failed symbols are skipped, not fatal. |
+| Port 7860 already in use | Close the other Gradio app, or `GRADIO_SERVER_PORT=7861 uv run python deploy/app.py`. |
+
 ## Setup
 
 ```bash
@@ -55,7 +152,8 @@ src/stockpred/
   predict.py            # load saved model, score a raw-bars window
   serving.py            # StockEnsemblePyfunc: MLflow pyfunc wrapper (raw bars -> signal)
   tracking.py           # MLflow run: log params/metrics/artifact + log+register pyfunc
-  __main__.py           # CLI (train / predict / track)
+  __main__.py           # CLI (train / predict / track / export-space)
+scripts/fetch_data.py   # rebuild the training CSV from Yahoo Finance (data is gitignored)
 tests/                  # TDD suite incl. a no-future-leakage guard
 ```
 
